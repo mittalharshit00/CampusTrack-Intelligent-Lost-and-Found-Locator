@@ -1,6 +1,5 @@
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/backend/BackendApplication.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/config/AdminDataSeeder.java
-/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/config/SecurityConfig.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/controller/AdminController.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/controller/AnalyticsController.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/controller/AuthController.java
@@ -13,10 +12,13 @@
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/request/MatchItemRequest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/request/MessageCreateRequest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/request/RegisterRequest.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/request/UserSyncRequest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/AnalyticsSummary.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/AuthResponse.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/ErrorResponse.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/ItemDto.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/ItemMatchCandidate.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/ItemMatchGroup.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/dto/response/UserAnalyticsSummary.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/enums/ItemStatus.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/enums/ItemType.java
@@ -41,10 +43,8 @@
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/repository/ItemRepository.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/repository/MessageRepository.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/repository/UserRepository.java
-/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/CustomUserDetails.java
-/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/CustomUserDetailsService.java
-/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/JwtAuthenticationFilter.java
-/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/JwtTokenProvider.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/CorsConfig.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/security/SecurityConfig.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/service/AdminService.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/service/AnalyticsService.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/main/java/com/campuslfp/service/AuthService.java

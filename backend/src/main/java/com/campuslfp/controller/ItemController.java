@@ -3,6 +3,7 @@ package com.campuslfp.controller;
 import com.campuslfp.dto.request.ItemCreateRequest;
 import com.campuslfp.dto.request.ItemUpdateRequest;
 import com.campuslfp.dto.request.MatchItemRequest;
+import com.campuslfp.dto.response.ItemMatchGroup;
 import com.campuslfp.enums.ItemType;
 import com.campuslfp.model.Item;
 import com.campuslfp.service.ItemService;
@@ -18,6 +19,8 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/items")
+@CrossOrigin(origins = { "http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001" })
 @RequiredArgsConstructor
 public class ItemController {
 
@@ -38,6 +41,11 @@ public class ItemController {
             @RequestParam Optional<String> category,
             @RequestParam Optional<String> location) {
         return ResponseEntity.ok(itemService.getItems(type, category, location));
+    }
+
+    @GetMapping("/matches")
+    public ResponseEntity<List<ItemMatchGroup>> getAllPossibleMatches() {
+        return ResponseEntity.ok(itemService.findAllPossibleMatches());
     }
 
     @GetMapping("/{id}")

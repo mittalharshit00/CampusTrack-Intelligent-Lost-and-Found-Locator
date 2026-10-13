@@ -44,6 +44,12 @@ public class AdminController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/users/ignored")
+    public List<User> getIgnoredUsers() {
+        return adminService.getIgnoredUsers();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/users/{id}/approve")
     public ResponseEntity<Void> approveUser(@PathVariable Long id) {
         adminService.approveUser(id);

@@ -1,41 +1,232 @@
-import React, { createContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from 'react'
+import { clearKeycloakCookies, decodeJwtPayload, extractUserFromToken, getKeycloakLogoutUrl } from '../utils/keycloak'
+import authService from '../services/authService'
 
-export const AuthContext = createContext();
+const AuthContext = createContext(undefined)
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+const normalizeRole = (value) => {
+    const raw = String(value || 'ROLE_STUDENT').trim()
+    return raw.startsWith('ROLE_') ? raw.toUpperCase() : `ROLE_${raw.toUpperCase()}`
+}
 
-  // Load user from localStorage on mount
-  useEffect(() => {
+const AUTH_STORAGE_KEYS = ['auth', 'campuslfp_auth', 'campuslfp:auth']
+const LOGOUT_FLAG_KEY = 'campuslfp_logout_requested'
+
+const clearLoginNotice = () => {
     try {
-      const savedUser = localStorage.getItem("user");
-      if (savedUser) {
-        setUser(JSON.parse(savedUser));
-      }
+        sessionStorage.removeItem('campuslfp_login_notice')
     } catch (error) {
-      console.error("Error loading user from localStorage:", error);
-      localStorage.removeItem("user");
-      localStorage.removeItem("token");
+        // Ignore storage access failures.
     }
-    setLoading(false);
-  }, []);
+}
 
-  const login = (userData, token) => {
-    localStorage.setItem("user", JSON.stringify(userData));
-    localStorage.setItem("token", token);
-    setUser(userData);
-  };
+const clearStoredAuth = () => {
+    AUTH_STORAGE_KEYS.forEach((key) => {
+        try {
+            localStorage.removeItem(key)
+        } catch (error) {
+            // Ignore storage access failures.
+        }
+    })
+    clearLoginNotice()
+}
 
-  const logout = () => {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    setUser(null);
-  };
+const isRejectedUserState = (user) => Boolean(user && (user.blocked || user.approved === false))
 
-  return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+const hasRejectedStoredUser = () => {
+    for (const key of AUTH_STORAGE_KEYS) {
+        try {
+            const raw = localStorage.getItem(key)
+            if (!raw) continue
+            const parsed = JSON.parse(raw)
+            const user = parsed?.user || null
+            if (isRejectedUserState(user)) {
+                return true
+            }
+        } catch (error) {
+            // Ignore malformed local state.
+        }
+    }
+    return false
+}
+
+const readStoredAuth = () => {
+    let fallback = { token: null, idToken: null, user: null }
+
+    for (const key of AUTH_STORAGE_KEYS) {
+        try {
+            const raw = localStorage.getItem(key)
+            if (!raw) continue
+
+            const saved = JSON.parse(raw)
+            const token = saved?.token || saved?.access_token || null
+            const idToken = saved?.id_token || saved?.idToken || null
+            const user = saved?.user || null
+
+            if (!token || typeof token !== 'string') {
+                continue
+            }
+
+            if (isTokenExpired(token)) {
+                continue
+            }
+
+            if (user) {
+                return { token, idToken, user }
+            }
+
+            if (!fallback.token) {
+                fallback = { token, idToken, user }
+            }
+        } catch (error) {
+            continue
+        }
+    }
+
+    return fallback
+}
+
+const isTokenExpired = (token) => {
+    if (!token || typeof token !== 'string') return true
+
+    const payload = decodeJwtPayload(token)
+    if (!payload?.exp) return false
+
+    return Number(payload.exp) * 1000 <= Date.now()
+}
+
+const normalizeUser = (payload) => {
+    const rawUser = payload?.user || payload || {}
+    const role = normalizeRole(rawUser.role || payload?.role || 'ROLE_STUDENT')
+    const username = rawUser.username || rawUser.name || rawUser.email || 'Campus User'
+    const approved = rawUser.approved ?? payload?.approved ?? true
+    const blocked = rawUser.blocked ?? payload?.blocked ?? false
+    return {
+        username,
+        name: rawUser.name || username,
+        email: rawUser.email || payload?.email || '',
+        role,
+        approved: Boolean(approved),
+        blocked: Boolean(blocked),
+        isAdmin: role.toUpperCase().includes('ADMIN')
+    }
+}
+
+const isAdminRole = (value) => String(value || '').toLowerCase().replace(/^role_/, '').includes('admin')
+
+export function AuthProvider({ children }) {
+    const [user, setUser] = useState(null)
+    const [token, setToken] = useState(null)
+    const [idToken, setIdToken] = useState(null)
+
+    useEffect(() => {
+        try {
+            const { token: nextToken, idToken: nextIdToken, user: savedUser } = readStoredAuth()
+            const nextUser = savedUser ? normalizeUser(savedUser) : null
+            setToken(nextToken)
+            setIdToken(nextIdToken)
+            setUser(nextUser)
+        } catch (error) {
+            console.warn('Could not restore auth session', error)
+            localStorage.removeItem('auth')
+        }
+    }, [])
+
+    const save = (nextToken, nextUser, nextIdToken = null) => {
+        const isExpired = isTokenExpired(nextToken)
+        const safeToken = !nextToken || isExpired ? null : nextToken
+        const safeIdToken = !nextIdToken || isTokenExpired(nextIdToken) ? null : nextIdToken
+        const safeUser = safeToken ? nextUser : null
+
+        setToken(safeToken)
+        setIdToken(safeIdToken)
+        setUser(safeUser)
+
+        if (safeToken && safeUser) {
+            const payload = JSON.stringify({ token: safeToken, access_token: safeToken, id_token: safeIdToken, user: safeUser })
+            AUTH_STORAGE_KEYS.forEach((key) => {
+                try {
+                    localStorage.setItem(key, payload)
+                } catch (error) {
+                    // Ignore storage access failures.
+                }
+            })
+            return
+        }
+
+        clearStoredAuth()
+    }
+
+    const setSession = (nextToken, nextUser, nextIdToken = null) => {
+        const normalizedUser = nextUser ? normalizeUser(nextUser) : null
+        save(nextToken, normalizedUser, nextIdToken)
+        return normalizedUser
+    }
+
+    const login = async (email, password) => {
+        const data = await authService.login({ email, password })
+        const nextToken = data?.token || null
+        const role = String(data?.role || data?.user?.role || 'ROLE_STUDENT')
+
+        if (!nextToken) {
+            throw new Error(data?.message || 'Invalid login response from server')
+        }
+
+        const nextUser = normalizeUser({
+            ...data,
+            user: data?.user || { name: data?.name, email: data?.email, role }
+        })
+
+        save(nextToken, nextUser)
+        return role
+    }
+
+    const logout = () => {
+        const logoutHint = idToken || token
+        save(null, null)
+        clearLoginNotice()
+
+        try {
+            localStorage.clear()
+            sessionStorage.clear()
+            localStorage.removeItem(LOGOUT_FLAG_KEY)
+            localStorage.setItem(LOGOUT_FLAG_KEY, '1')
+            sessionStorage.removeItem('campuslfp_login_notice')
+        } catch (error) {
+            // Ignore storage access failures.
+        }
+
+        clearKeycloakCookies()
+
+        const logoutUrl = getKeycloakLogoutUrl(logoutHint)
+        if (logoutUrl) {
+            window.location.href = logoutUrl
+            return
+        }
+
+        window.location.replace('/login')
+    }
+
+    const restoreFromToken = (nextToken, nextIdToken = null) => {
+        if (!nextToken) return null
+        const tokenUser = extractUserFromToken(nextToken)
+        const nextUser = normalizeUser(tokenUser)
+        setSession(nextToken, nextUser, nextIdToken)
+        return nextUser
+    }
+
+    const isAdmin = Boolean(user?.role && isAdminRole(user.role))
+    const isAuthenticated = Boolean(user || token)
+    const isApproved = user ? Boolean(user.approved) : true
+    const isBlocked = user ? Boolean(user.blocked) : false
+
+    return <AuthContext.Provider value={{ user, token, idToken, login, logout, isAdmin, isAuthenticated, isApproved, isBlocked, setSession, restoreFromToken }}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+    const ctx = useContext(AuthContext)
+    if (!ctx) throw new Error('useAuth must be used within AuthProvider')
+    return ctx
+}
+
+export default AuthContext

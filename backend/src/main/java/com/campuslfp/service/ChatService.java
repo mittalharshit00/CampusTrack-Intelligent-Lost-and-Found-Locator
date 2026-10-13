@@ -21,6 +21,7 @@ public class ChatService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final ItemRepository itemRepository;
+    private final ItemService itemService;
 
     public Conversation startConversation(Long itemId, String otherUserEmail, String currentUserEmail) {
         User currentUser = userRepository.findByEmail(currentUserEmail)
@@ -29,6 +30,23 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+
+        if (currentUser.getId() != null && currentUser.getId().equals(otherUser.getId())) {
+            throw new BadRequestException("You cannot start a chat with yourself");
+        }
+
+        if (currentUser.getEmail() != null && currentUser.getEmail().equalsIgnoreCase(otherUser.getEmail())) {
+            throw new BadRequestException("You cannot start a chat with yourself");
+        }
+
+        boolean isMutualPossibleMatch = itemService.findMatches(itemId).stream()
+                .anyMatch(candidate -> candidate.getPostedBy() != null
+                        && candidate.getPostedBy().getEmail() != null
+                        && candidate.getPostedBy().getEmail().equalsIgnoreCase(otherUserEmail));
+
+        if (!isMutualPossibleMatch) {
+            throw new BadRequestException("You can only chat with users whose items appear as a possible match.");
+        }
 
         return conversationRepository.findByItemIdAndUsers(itemId, currentUser.getId(), otherUser.getId())
                 .orElseGet(() -> conversationRepository.save(

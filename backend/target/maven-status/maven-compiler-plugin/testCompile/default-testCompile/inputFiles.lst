@@ -1,4 +1,8 @@
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/backend/BackendApplicationTests.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/controller/AuthControllerSyncTest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/exception/GlobalExceptionHandlerTest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/mapper/MapperTest.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/security/SecurityConfigTest.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/service/AdminServiceUserSeedTest.java
+/home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/service/ChatServiceTest.java
 /home/bhcp0028/Downloads/CampusTrack-Intelligent-Lost-and-Found-Locator/backend/src/test/java/com/campuslfp/service/ItemServiceMatchTest.java

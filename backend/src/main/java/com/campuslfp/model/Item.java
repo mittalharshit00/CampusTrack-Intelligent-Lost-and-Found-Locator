@@ -50,4 +50,18 @@ public class Item {
     @ManyToOne
     @JoinColumn(name = "posted_by_id")
     private User postedBy;
+
+    @Transient
+    public String getReporterName() {
+        if (postedBy == null) {
+            return "Unknown reporter";
+        }
+        if (postedBy.getName() != null && !postedBy.getName().isBlank()) {
+            return postedBy.getName();
+        }
+        if (postedBy.getEmail() != null && !postedBy.getEmail().isBlank()) {
+            return postedBy.getEmail();
+        }
+        return "Unknown reporter";
+    }
 }

@@ -3,8 +3,11 @@ package com.campuslfp.service;
 import com.campuslfp.dto.request.ItemCreateRequest;
 import com.campuslfp.dto.request.ItemUpdateRequest;
 import com.campuslfp.dto.response.ItemDto;
+import com.campuslfp.dto.response.ItemMatchCandidate;
+import com.campuslfp.dto.response.ItemMatchGroup;
 import com.campuslfp.enums.ItemStatus;
 import com.campuslfp.enums.ItemType;
+import com.campuslfp.enums.Role;
 import com.campuslfp.exception.BadRequestException;
 import com.campuslfp.exception.ResourceNotFoundException;
 import com.campuslfp.mapper.ItemMapper;
@@ -18,6 +21,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -32,14 +36,31 @@ public class ItemService {
     public Item createItem(ItemCreateRequest request, MultipartFile image, String userEmail) {
         validateImage(image);
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        String normalizedEmail = normalizeEmail(userEmail);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseGet(() -> {
+                    User newUser = new User();
+                    newUser.setEmail(normalizedEmail);
+                    newUser.setName(buildDisplayName(normalizedEmail, null));
+                    newUser.setRole(Role.ROLE_STUDENT);
+                    newUser.setVerified(isCampusEmail(normalizedEmail));
+                    newUser.setApproved(isCampusEmail(normalizedEmail));
+                    newUser.setIgnored(false);
+                    newUser.setBlocked(false);
+                    newUser.setTermsAccepted(true);
+                    newUser.setCreatedAt(Instant.now());
+                    return userRepository.save(newUser);
+                });
 
         ItemDto dto = itemMapper.toDto(request);
         dto.setImageUrl(toDataUri(image));
 
         Item item = itemMapper.toEntity(dto);
         item.setPostedBy(user);
+        item.setStatus(item.getStatus() == null ? ItemStatus.OPEN : item.getStatus());
+        item.setDateReported(item.getDateReported() == null ? Instant.now() : item.getDateReported());
+        item.setMatched(Boolean.FALSE);
+        item.setFlagged(Boolean.FALSE);
         return itemRepository.save(item);
     }
 
@@ -68,6 +89,18 @@ public class ItemService {
         }
 
         ItemDto dto = itemMapper.toDto(request);
+        if (dto.getImageUrl() == null || dto.getImageUrl().isBlank()) {
+            dto.setImageUrl(item.getImageUrl());
+        }
+        if (dto.getFlagged() == null) {
+            dto.setFlagged(item.getFlagged());
+        }
+
+        boolean statusTransition = request.getStatus() != null
+                && !Objects.equals(request.getStatus(), item.getStatus());
+        if (isAdmin && statusTransition) {
+            dto.setFlagged(item.getFlagged());
+        }
 
         if (isAdmin) {
             itemMapper.updateAdminFields(item, dto);
@@ -79,10 +112,6 @@ public class ItemService {
     }
 
     public Item flagItem(Long id, Authentication authentication) {
-        if (authentication == null) {
-            throw new BadRequestException("Authentication required");
-        }
-
         Item item = getItemById(id);
         item.setFlagged(true);
         return itemRepository.save(item);
@@ -188,6 +217,41 @@ public class ItemService {
         return matchedItems;
     }
 
+    public List<ItemMatchGroup> findAllPossibleMatches() {
+        List<Item> activeItems = itemRepository.findAll().stream()
+                .filter(item -> item.getStatus() == null || item.getStatus() == ItemStatus.OPEN)
+                .filter(item -> !Boolean.TRUE.equals(item.getMatched()))
+                .sorted(Comparator.comparing(Item::getDateReported, Comparator.nullsLast(Instant::compareTo))
+                        .reversed())
+                .collect(Collectors.toList());
+
+        List<ItemMatchGroup> groups = new ArrayList<>();
+        for (Item sourceItem : activeItems) {
+            List<ItemMatchCandidate> matches = activeItems.stream()
+                    .filter(candidate -> !Objects.equals(candidate.getId(), sourceItem.getId()))
+                    .filter(candidate -> candidate.getType() != sourceItem.getType())
+                    .filter(candidate -> candidate.getStatus() == null || candidate.getStatus() == ItemStatus.OPEN)
+                    .filter(candidate -> !Boolean.TRUE.equals(candidate.getMatched()))
+                    .filter(candidate -> !sameOwner(sourceItem, candidate))
+                    .map(candidate -> scoreCandidate(sourceItem, candidate))
+                    .filter(Objects::nonNull)
+                    .filter(candidate -> candidate.getScore() >= 30)
+                    .sorted(Comparator.comparing(ItemMatchCandidate::getScore, Comparator.reverseOrder())
+                            .thenComparing(ItemMatchCandidate::getTargetItemId))
+                    .limit(10)
+                    .collect(Collectors.toList());
+
+            if (!matches.isEmpty()) {
+                groups.add(
+                        new ItemMatchGroup(sourceItem.getId(), sourceItem.getTitle(), sourceItem.getType(), matches));
+            }
+        }
+
+        return groups.stream()
+                .sorted(Comparator.comparing(ItemMatchGroup::getItemId))
+                .collect(Collectors.toList());
+    }
+
     public Item markItemsAsMatched(Long itemId, Long matchedItemId, String userEmail) {
         return markItemsAsMatched(itemId, matchedItemId, new UsernamePasswordAuthenticationToken(userEmail, null));
     }
@@ -220,16 +284,146 @@ public class ItemService {
 
         primaryItem.setMatched(true);
         primaryItem.setStatus(ItemStatus.MATCHED);
-        primaryItem.setFlagged(false);
 
         matchedItem.setMatched(true);
         matchedItem.setStatus(ItemStatus.MATCHED);
-        matchedItem.setFlagged(false);
 
         itemRepository.save(primaryItem);
         itemRepository.save(matchedItem);
 
         return primaryItem;
+    }
+
+    private boolean sameOwner(Item left, Item right) {
+        return left.getPostedBy() != null
+                && right.getPostedBy() != null
+                && Objects.equals(left.getPostedBy().getId(), right.getPostedBy().getId());
+    }
+
+    private ItemMatchCandidate scoreCandidate(Item sourceItem, Item candidate) {
+        int score = 0;
+        List<String> reasons = new ArrayList<>();
+
+        if (hasSameValue(sourceItem.getCategory(), candidate.getCategory())) {
+            score += 30;
+            reasons.add("same category");
+        }
+
+        if (hasSameValue(sourceItem.getLocation(), candidate.getLocation())) {
+            score += 25;
+            reasons.add("same location");
+        }
+
+        if (hasSameValue(sourceItem.getColor(), candidate.getColor())) {
+            score += 10;
+            reasons.add("same color");
+        }
+
+        Set<String> sourceTags = normalizeTags(sourceItem.getTags());
+        Set<String> candidateTags = normalizeTags(candidate.getTags());
+        Set<String> tagOverlap = new HashSet<>(sourceTags);
+        tagOverlap.retainAll(candidateTags);
+        if (!tagOverlap.isEmpty()) {
+            score += tagOverlap.size() * 12;
+            reasons.add("tag overlap");
+        }
+
+        Set<String> sourceWords = wordTokens(sourceItem.getTitle());
+        Set<String> candidateWords = wordTokens(candidate.getTitle());
+        Set<String> titleOverlap = new HashSet<>(sourceWords);
+        titleOverlap.retainAll(candidateWords);
+        if (!titleOverlap.isEmpty()) {
+            score += titleOverlap.size() * 8;
+            reasons.add("title similarity");
+        }
+
+        if (sourceItem.getDateReported() != null && candidate.getDateReported() != null) {
+            long daysBetween = Math
+                    .abs(Duration.between(sourceItem.getDateReported(), candidate.getDateReported()).toDays());
+            if (daysBetween <= 7) {
+                score += 10;
+                reasons.add("reported within 7 days");
+            }
+        }
+
+        if (score <= 0) {
+            return null;
+        }
+
+        return new ItemMatchCandidate(
+                candidate.getId(),
+                candidate.getTitle(),
+                candidate.getType(),
+                score,
+                reasons);
+    }
+
+    private boolean hasSameValue(String firstValue, String secondValue) {
+        return firstValue != null && secondValue != null && firstValue.equalsIgnoreCase(secondValue);
+    }
+
+    private Set<String> normalizeTags(String value) {
+        if (value == null || value.isBlank()) {
+            return Collections.emptySet();
+        }
+
+        return Arrays.stream(value.split("[,;]"))
+                .map(String::trim)
+                .map(String::toLowerCase)
+                .filter(tag -> !tag.isEmpty())
+                .collect(Collectors.toSet());
+    }
+
+    private Set<String> wordTokens(String text) {
+        if (text == null || text.isBlank()) {
+            return Collections.emptySet();
+        }
+
+        return Arrays.stream(text.toLowerCase().split("[^a-z0-9]+"))
+                .map(String::trim)
+                .filter(token -> !token.isEmpty())
+                .collect(Collectors.toSet());
+    }
+
+    private String normalizeEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        return email.trim().toLowerCase();
+    }
+
+    private boolean isCampusEmail(String email) {
+        String normalized = normalizeEmail(email);
+        if (normalized == null || normalized.isBlank()) {
+            return false;
+        }
+
+        int atIndex = normalized.lastIndexOf('@');
+        if (atIndex >= 0 && atIndex < normalized.length() - 1) {
+            String domain = normalized.substring(atIndex + 1).toLowerCase();
+            if (domain.endsWith(".edu") || domain.endsWith(".edu.in") || domain.endsWith(".ac.in")) {
+                return true;
+            }
+        }
+
+        return normalized.endsWith("@college.edu")
+                || normalized.endsWith("@collage.edu")
+                || normalized.endsWith("@college.edu.in")
+                || normalized.endsWith("@collage.edu.in");
+    }
+
+    private String buildDisplayName(String email, String fallbackName) {
+        if (fallbackName != null && !fallbackName.isBlank()) {
+            return fallbackName.trim();
+        }
+        if (email == null || email.isBlank()) {
+            return "Campus User";
+        }
+        int atIndex = email.indexOf('@');
+        if (atIndex > 0) {
+            return email.substring(0, atIndex);
+        }
+        return email;
     }
 
     private boolean hasRole(Authentication authentication, String role) {
