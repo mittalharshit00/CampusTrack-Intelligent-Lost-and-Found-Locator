@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
+import Icon from '../components/Icon'
 
 const getOtherUser = (conversation, currentEmail) => {
     if (!conversation) return null
@@ -183,19 +184,29 @@ export default function ChatPage() {
 
     if (!auth?.user?.email) {
         return (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-                <h2 className="text-xl font-semibold text-slate-800">Chats</h2>
-                <p className="mt-3 text-sm text-slate-600">Please log in to view your conversations.</p>
+            <div className="surface-card px-6 py-16 text-center">
+                <span className="icon-tile mx-auto h-14 w-14 rounded-2xl"><Icon name="message" size={24} /></span>
+                <h2 className="mt-4 text-xl font-extrabold text-slate-900">Your conversations</h2>
+                <p className="mt-2 text-sm text-slate-500">Sign in to pick up where you left off.</p>
             </div>
         )
     }
 
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="flex h-[72vh] min-h-[540px]">
-                <aside className="w-full max-w-sm border-r border-slate-200 bg-slate-50">
-                    <div className="border-b border-slate-200 bg-white px-4 py-4">
-                        <h2 className="text-xl font-semibold text-slate-800">Chats</h2>
+        <div className="space-y-5">
+            <div>
+                <p className="page-eyebrow">Stay connected</p>
+                <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Messages</h1>
+                <p className="mt-2 text-sm text-slate-500">Coordinate with your campus community and help an item find its owner.</p>
+            </div>
+            <div className="surface-card overflow-hidden">
+                <div className="flex h-[72vh] min-h-[540px] flex-col md:flex-row">
+                    <aside className="h-[42%] min-h-56 w-full shrink-0 border-b border-slate-200 bg-slate-50/70 md:h-auto md:max-h-full md:max-w-sm md:border-b-0 md:border-r">
+                    <div className="border-b border-slate-200/80 bg-white px-4 py-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900"><Icon name="message" size={17} className="text-emerald-700" /> Inbox</h2>
+                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">{conversations.length} {conversations.length === 1 ? 'chat' : 'chats'}</span>
+                        </div>
                     </div>
 
                     <div className="overflow-y-auto">
@@ -218,9 +229,9 @@ export default function ChatPage() {
                                         key={conversation.id}
                                         type="button"
                                         onClick={() => setSelectedConversationId(conversation.id)}
-                                        className={`flex w-full items-center gap-3 border-b border-slate-200 px-4 py-3 text-left transition ${isSelected ? 'bg-blue-50' : 'bg-transparent hover:bg-slate-100'}`}
+                                        className={`flex w-full items-center gap-3 border-b border-slate-200 px-4 py-3 text-left transition ${isSelected ? 'bg-emerald-50' : 'bg-transparent hover:bg-slate-100'}`}
                                     >
-                                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
+                                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold text-white shadow-sm">
                                             {(otherUser?.name || otherUser?.email || 'U').charAt(0).toUpperCase()}
                                         </div>
 
@@ -254,13 +265,17 @@ export default function ChatPage() {
                         <>
                             <div className="border-b border-slate-200 bg-white px-5 py-4">
                                 <div className="flex items-center justify-between gap-3">
-                                    <div>
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><Icon name="users" size={19} /></span>
+                                        <div className="min-w-0">
                                         <h3 className="text-lg font-semibold text-slate-800">
                                             {selectedOtherUser?.name || selectedOtherUser?.username || selectedOtherUser?.email || 'Conversation'}
                                         </h3>
-                                        <p className="text-xs text-slate-500">
+                                        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                                            <Icon name="box" size={13} />
                                             {selectedConversation.item?.title || 'Item chat'}
                                         </p>
+                                        </div>
                                     </div>
 
                                     <div className="flex items-center gap-2">
@@ -269,17 +284,18 @@ export default function ChatPage() {
                                                 type="button"
                                                 onClick={handleApproveConversation}
                                                 disabled={busy}
-                                                className="rounded-md bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
                                             >
-                                                {busy ? 'Processing...' : 'Approve chat'}
+                                                <Icon name="check" size={14} />{busy ? 'Processing...' : 'Approve chat'}
                                             </button>
                                         )}
                                         <button
                                             type="button"
                                             onClick={handleToggleBlockConversation}
                                             disabled={busy}
-                                            className={`rounded-md px-3 py-2 text-xs font-medium text-white ${currentUserBlockedThisConversation ? 'bg-amber-500 hover:bg-amber-600' : 'bg-slate-700 hover:bg-slate-800'} disabled:opacity-60`}
+                                            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white ${currentUserBlockedThisConversation ? 'bg-amber-500 hover:bg-amber-600' : 'bg-slate-700 hover:bg-slate-800'} disabled:opacity-60`}
                                         >
+                                            <Icon name="shield" size={14} />
                                             {busy ? 'Updating...' : (currentUserBlockedThisConversation ? 'Unblock' : 'Block')}
                                         </button>
                                     </div>
@@ -298,7 +314,11 @@ export default function ChatPage() {
                                     </div>
                                 )}
                                 {messages.length === 0 ? (
-                                    <div className="mt-8 text-center text-sm text-slate-500">No messages yet.</div>
+                                    <div className="mx-auto mt-8 max-w-xs rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+                                        <span className="icon-tile mx-auto"><Icon name="message" size={18} /></span>
+                                        <p className="mt-3 text-sm font-bold text-slate-700">Start the conversation</p>
+                                        <p className="mt-1 text-xs leading-5 text-slate-400">A quick message could help an item find its owner.</p>
+                                    </div>
                                 ) : (
                                     messages.map((message) => {
                                         const isMine = message.sender?.email?.toLowerCase() === currentEmail.toLowerCase()
@@ -309,7 +329,7 @@ export default function ChatPage() {
                                             >
                                                 <div
                                                     className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm shadow-sm ${isMine
-                                                        ? 'bg-blue-600 text-white'
+                                                        ? 'bg-emerald-700 text-white'
                                                         : 'bg-white text-slate-700 border border-slate-200'}`}
                                                 >
                                                     {message.content}
@@ -341,9 +361,10 @@ export default function ChatPage() {
                                         type="button"
                                         onClick={handleSendMessage}
                                         disabled={!draft.trim() || busy || otherUserBlockedCurrentUser || currentUserBlockedThisConversation}
-                                        className="rounded-full bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                        aria-label="Send message"
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
                                     >
-                                        Send
+                                        <Icon name="send" size={18} />
                                     </button>
                                 </div>
                             </div>
@@ -354,6 +375,7 @@ export default function ChatPage() {
                         </div>
                     )}
                 </main>
+            </div>
             </div>
         </div>
     )

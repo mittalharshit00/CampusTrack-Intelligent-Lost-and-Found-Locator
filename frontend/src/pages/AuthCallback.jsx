@@ -11,7 +11,7 @@ export default function AuthCallback() {
     const [message, setMessage] = useState('Completing sign-in...')
     const processedCodeRef = useRef(null)
 
-    const redirectToLoginWithMessage = (loginMessage, accessToken, tokenUser, blocked = false, approved = true, idToken = null) => {
+    const redirectToLoginWithMessage = (loginMessage, accessToken, tokenUser, blocked = false, approved = true, idToken = null, refreshToken = null) => {
         try {
             sessionStorage.setItem('campuslfp_login_notice', loginMessage)
         } catch (error) {
@@ -25,7 +25,7 @@ export default function AuthCallback() {
                 blocked: Boolean(blocked),
                 email: tokenUser.email || '',
                 name: tokenUser.name || tokenUser.username || 'Campus User'
-            }, idToken)
+            }, idToken, refreshToken)
         }
 
         navigate('/login', {
@@ -64,6 +64,7 @@ export default function AuthCallback() {
                 if (!isMounted) return
                 const accessToken = tokenResponse?.access_token
                 const idToken = tokenResponse?.id_token || null
+                const refreshToken = tokenResponse?.refresh_token || null
                 if (!accessToken) {
                     throw new Error('No access token returned by Keycloak.')
                 }
@@ -73,6 +74,7 @@ export default function AuthCallback() {
                     token: accessToken,
                     access_token: accessToken,
                     id_token: idToken,
+                    refresh_token: refreshToken,
                     user: {
                         email: tokenUser.email || '',
                         name: tokenUser.name || tokenUser.username || 'Campus User',
@@ -102,14 +104,14 @@ export default function AuthCallback() {
                         if (normalized.includes('blocked')) {
                             const loginMessage = 'This account has been blocked by an administrator.'
                             setMessage(loginMessage)
-                            const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, true, false, idToken), 1800)
+                            const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, true, false, idToken, refreshToken), 1800)
                             return () => window.clearTimeout(timeoutId)
                         }
 
                         if (normalized.includes('pending')) {
                             const loginMessage = 'Your account is still pending admin approval.'
                             setMessage(loginMessage)
-                            const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, false, false, idToken), 1800)
+                            const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, false, false, idToken, refreshToken), 1800)
                             return () => window.clearTimeout(timeoutId)
                         }
 
@@ -124,18 +126,18 @@ export default function AuthCallback() {
                 if (syncedProfile?.blocked) {
                     const loginMessage = 'This account has been blocked by an administrator.'
                     setMessage(loginMessage)
-                    const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, true, false, idToken), 1800)
+                    const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, true, false, idToken, refreshToken), 1800)
                     return () => window.clearTimeout(timeoutId)
                 }
 
                 if (syncedProfile && syncedProfile.approved === false) {
                     const loginMessage = 'Your account is still pending admin approval.'
                     setMessage(loginMessage)
-                    const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, false, false, idToken), 1800)
+                    const timeoutId = window.setTimeout(() => redirectToLoginWithMessage(loginMessage, accessToken, tokenUser, false, false, idToken, refreshToken), 1800)
                     return () => window.clearTimeout(timeoutId)
                 }
 
-                setSession(accessToken, { ...tokenUser, approved: syncedProfile?.approved ?? true, blocked: syncedProfile?.blocked ?? false }, idToken)
+                setSession(accessToken, { ...tokenUser, approved: syncedProfile?.approved ?? true, blocked: syncedProfile?.blocked ?? false }, idToken, refreshToken)
                 navigate('/', { replace: true })
             })
             .catch((error) => {

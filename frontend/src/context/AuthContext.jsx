@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import { clearKeycloakCookies, decodeJwtPayload, extractUserFromToken, getKeycloakLogoutUrl } from '../utils/keycloak'
+import { decodeJwtPayload, extractUserFromToken, getKeycloakLogoutUrl } from '../utils/keycloak'
 import authService from '../services/authService'
 
 const AuthContext = createContext(undefined)
@@ -61,13 +61,14 @@ const readStoredAuth = () => {
             const saved = JSON.parse(raw)
             const token = saved?.token || saved?.access_token || null
             const idToken = saved?.id_token || saved?.idToken || null
+            const refreshToken = saved?.refresh_token || null
             const user = saved?.user || null
 
             if (!token || typeof token !== 'string') {
                 continue
             }
 
-            if (isTokenExpired(token)) {
+            if (isTokenExpired(token) && !refreshToken) {
                 continue
             }
 
@@ -132,7 +133,7 @@ export function AuthProvider({ children }) {
         }
     }, [])
 
-    const save = (nextToken, nextUser, nextIdToken = null) => {
+    const save = (nextToken, nextUser, nextIdToken = null, nextRefreshToken = null) => {
         const isExpired = isTokenExpired(nextToken)
         const safeToken = !nextToken || isExpired ? null : nextToken
         const safeIdToken = !nextIdToken || isTokenExpired(nextIdToken) ? null : nextIdToken
@@ -143,7 +144,13 @@ export function AuthProvider({ children }) {
         setUser(safeUser)
 
         if (safeToken && safeUser) {
-            const payload = JSON.stringify({ token: safeToken, access_token: safeToken, id_token: safeIdToken, user: safeUser })
+            const payload = JSON.stringify({
+                token: safeToken,
+                access_token: safeToken,
+                id_token: safeIdToken,
+                refresh_token: nextRefreshToken,
+                user: safeUser
+            })
             AUTH_STORAGE_KEYS.forEach((key) => {
                 try {
                     localStorage.setItem(key, payload)
@@ -157,9 +164,9 @@ export function AuthProvider({ children }) {
         clearStoredAuth()
     }
 
-    const setSession = (nextToken, nextUser, nextIdToken = null) => {
+    const setSession = (nextToken, nextUser, nextIdToken = null, nextRefreshToken = null) => {
         const normalizedUser = nextUser ? normalizeUser(nextUser) : null
-        save(nextToken, normalizedUser, nextIdToken)
+        save(nextToken, normalizedUser, nextIdToken, nextRefreshToken)
         return normalizedUser
     }
 
@@ -182,7 +189,7 @@ export function AuthProvider({ children }) {
     }
 
     const logout = () => {
-        const logoutHint = idToken || token
+        const logoutHint = idToken
         save(null, null)
         clearLoginNotice()
 
@@ -195,8 +202,6 @@ export function AuthProvider({ children }) {
         } catch (error) {
             // Ignore storage access failures.
         }
-
-        clearKeycloakCookies()
 
         const logoutUrl = getKeycloakLogoutUrl(logoutHint)
         if (logoutUrl) {

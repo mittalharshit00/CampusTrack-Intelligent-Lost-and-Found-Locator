@@ -9,13 +9,11 @@ try {
     const rootEl = document.getElementById('root')
     if (!rootEl) throw new Error('Root element not found')
     createRoot(rootEl).render(
-        <React.StrictMode>
-            <AuthProvider>
-                <BrowserRouter>
-                    <App />
-                </BrowserRouter>
-            </AuthProvider>
-        </React.StrictMode>
+        <AuthProvider>
+            <BrowserRouter>
+                <App />
+            </BrowserRouter>
+        </AuthProvider>
     )
 } catch (err) {
     console.error('App bootstrap error', err)

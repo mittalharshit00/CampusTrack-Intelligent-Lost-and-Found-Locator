@@ -1,7 +1,8 @@
 import React from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { decodeJwtPayload } from '../utils/keycloak'
+import Icon from './Icon'
 
 const isAdminRole = (value) => String(value || '').toLowerCase().replace(/^role_/, '').includes('admin')
 
@@ -27,7 +28,7 @@ const hasRejectedStoredUser = () => {
             const token = parsed?.token || parsed?.access_token || null
             const user = parsed?.user || null
 
-            if (!token || isTokenExpired(token)) {
+            if (!token || (isTokenExpired(token) && !parsed?.refresh_token)) {
                 localStorage.removeItem(key)
                 continue
             }
@@ -72,36 +73,62 @@ export default function Header() {
     }
 
     return (
-        <header className="bg-white shadow-sm">
-            <div className="container mx-auto px-6 py-4 flex items-center justify-between gap-3">
-                <Link to="/" className="flex items-center gap-3">
-                    <img src="/favicon.svg" alt="logo" className="w-8 h-8" />
-                    <span className="text-xl font-semibold text-gray-800">Campus LFP</span>
+        <header className="app-header">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+                <Link to="/" className="group flex shrink-0 items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm shadow-emerald-900/15 transition group-hover:-rotate-3 group-hover:bg-emerald-800">
+                        <Icon name="compass" size={22} />
+                    </span>
+                    <span>
+                        <span className="block text-[1.05rem] font-extrabold tracking-tight text-slate-900">Campus<span className="text-emerald-700">Track</span></span>
+                        <span className="hidden text-[10px] font-semibold uppercase tracking-[0.17em] text-slate-400 sm:block">Lost &amp; found</span>
+                    </span>
                 </Link>
 
-                <div className="flex items-center gap-3 md:gap-6">
-                    <nav className="flex items-center gap-3 text-sm text-gray-600 md:gap-4">
-                        <Link to="/" className="hover:text-gray-900">Dashboard</Link>
-                        <Link to="/items" className="hover:text-gray-900">Items</Link>
-                        <Link to="/chat" className="rounded-md bg-emerald-600 px-3 py-2 text-white hover:bg-emerald-700">Chat</Link>
-                        {isAdmin && <Link to="/admin" className="rounded-md bg-slate-900 px-3 py-2 text-white hover:bg-slate-700">Admin</Link>}
+                <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+                    <nav className="flex items-center gap-0.5 sm:gap-1">
+                        <NavLink to="/" end aria-label="Dashboard" className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}>
+                            <Icon name="compass" size={17} /><span className="hidden sm:inline">Overview</span>
+                        </NavLink>
+                        <NavLink to="/items" aria-label="Items" className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}>
+                            <Icon name="box" size={17} /><span className="hidden sm:inline">Items</span>
+                        </NavLink>
+                        <NavLink to="/chat" aria-label="Messages" className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}>
+                            <Icon name="message" size={17} /><span className="hidden sm:inline">Messages</span>
+                        </NavLink>
+                        {isAdmin && (
+                            <NavLink to="/admin" aria-label="Admin" className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}>
+                                <Icon name="shield" size={17} /><span className="hidden sm:inline">Admin</span>
+                            </NavLink>
+                        )}
                     </nav>
 
                     {isAuthenticated ? (
-                        <>
-                            <div className="hidden text-sm text-gray-700 sm:block">Hello, {username || 'User'}</div>
-                            <button onClick={handleLogout} className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700">Logout</button>
-                        </>
+                        <div className="flex items-center gap-2 border-l border-slate-200 pl-3 sm:gap-3 sm:pl-4">
+                            <div className="hidden items-center gap-2.5 md:flex">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">
+                                    {(username || 'U').charAt(0).toUpperCase()}
+                                </span>
+                                <span className="max-w-32 truncate text-sm font-semibold text-slate-700">{username || 'Campus user'}</span>
+                            </div>
+                            <button onClick={handleLogout} aria-label="Log out" title="Log out" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600">
+                                <Icon name="log-out" size={18} />
+                            </button>
+                        </div>
                     ) : (
-                        <div className="flex items-center gap-3">
-                            <Link to="/login" className="text-sm text-gray-700 hover:underline">Login</Link>
-                            <Link to="/register" className="text-sm text-blue-600 hover:underline">Register</Link>
+                        <div className="flex items-center gap-2">
+                            <Link to="/login" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 sm:block">Log in</Link>
+                            <Link to="/register" className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 sm:px-4 sm:text-sm">
+                                <Icon name="plus" size={16} /><span>Join campus</span>
+                            </Link>
                         </div>
                     )}
 
-                    <Link to="/items/new" className="inline-block">
-                        <button className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">Report Item</button>
-                    </Link>
+                    {isAuthenticated && (
+                        <Link to="/items/new" aria-label="Report item" className="hidden items-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 sm:inline-flex sm:px-4 sm:text-sm">
+                            <Icon name="plus" size={17} /><span className="hidden sm:inline">Report item</span><span className="sm:hidden">Report</span>
+                        </Link>
+                    )}
                 </div>
             </div>
         </header>

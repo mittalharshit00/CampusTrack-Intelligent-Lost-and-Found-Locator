@@ -4,6 +4,7 @@ import itemService from '../services/itemService'
 import Card from '../components/Card'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
+import Icon from '../components/Icon'
 
 export default function ItemDetail() {
     const { id } = useParams()
@@ -176,44 +177,55 @@ export default function ItemDetail() {
         }
     }
 
-    if (loading) return <div className="animate-pulse h-48 bg-white rounded-md" />
-    if (error) return <div className="text-red-600">{error}</div>
-    if (!item) return <div>No item found</div>
+    if (loading) return <div className="surface-card h-80 animate-pulse bg-white p-5"><div className="h-52 rounded-xl bg-slate-100" /><div className="mt-5 h-5 w-1/3 rounded bg-slate-100" /><div className="mt-3 h-3 w-2/3 rounded bg-slate-100" /></div>
+    if (error) return <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"><Icon name="flag" size={17} />{error}</div>
+    if (!item) return <div className="surface-card px-6 py-14 text-center"><Icon name="box" size={28} className="mx-auto text-slate-400" /><p className="mt-3 font-bold text-slate-700">No item found</p></div>
 
     return (
         <div className="space-y-6">
-            <Card title={item.title} img={item.imageUrl || item.image}>
-                <p>{item.description}</p>
-                <div className="mt-4 text-sm text-gray-600">Found at: {item.location}</div>
-                <div className="mt-2 text-sm text-gray-600">Status: {item.status}</div>
-                <div className="mt-2 text-sm text-gray-600">Type: {item.type}</div>
+            <Link to="/items" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-700"><Icon name="arrow-left" size={17} /> Back to items</Link>
+            <Card
+                title={item.title}
+                img={item.imageUrl || item.image}
+                imageContainerClassName="flex h-64 items-center justify-center overflow-hidden bg-slate-100 sm:h-80 lg:h-[28rem]"
+                imageClassName="h-full w-full object-contain p-3 sm:p-5"
+            >
+                <p className="leading-7">{item.description}</p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"><Icon name="location" size={14} />{item.location || 'Location not specified'}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700"><Icon name="clock" size={14} />{item.status || 'OPEN'}</span>
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${String(item.type).toUpperCase() === 'FOUND' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}><Icon name={String(item.type).toUpperCase() === 'FOUND' ? 'check-circle' : 'search'} size={14} />{item.type}</span>
+                </div>
                 <div className="mt-4 flex gap-3">
                     {item.flagged ? (
                         <button
                             type="button"
                             onClick={handleFlagToggle}
                             disabled={flagging || !auth?.isAdmin}
-                            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-800 disabled:opacity-50"
                         >
-                            {auth?.isAdmin ? (flagging ? 'Unflagging...' : 'Unflag item') : 'Flagged by community'}
+                            <Icon name="flag" size={16} />{auth?.isAdmin ? (flagging ? 'Unflagging...' : 'Unflag item') : 'Flagged by community'}
                         </button>
                     ) : (
                         <button
                             type="button"
                             onClick={handleFlagToggle}
                             disabled={flagging}
-                            className="rounded-md bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2.5 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-50"
                         >
-                            {flagging ? 'Flagging...' : 'Flag item'}
+                            <Icon name="flag" size={16} />{flagging ? 'Flagging...' : 'Flag item'}
                         </button>
                     )}
                 </div>
             </Card>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="mb-4 text-lg font-semibold text-slate-800">Possible matches</h3>
+            <div className="surface-card p-5 sm:p-6">
+                <div className="mb-4 flex items-center gap-3">
+                    <span className="icon-tile"><Icon name="sparkles" size={20} /></span>
+                    <div><p className="page-eyebrow">Smart suggestions</p><h3 className="text-lg font-extrabold text-slate-900">Possible matches</h3></div>
+                </div>
                 {currentMatches.length === 0 ? (
-                    <p className="text-sm text-slate-500">No likely matches found for this item right now.</p>
+                    <div className="rounded-xl bg-slate-50 px-4 py-5 text-sm text-slate-500"><Icon name="search" size={17} className="mr-2 inline text-slate-400" />No likely matches found for this item right now.</div>
                 ) : (
                     <div className="space-y-3">
                         {currentMatches.map((candidate) => {
@@ -230,7 +242,7 @@ export default function ItemDetail() {
                                 <Link
                                     key={candidateId}
                                     to={`/items/${candidateId}`}
-                                    className="block rounded-lg border border-slate-200 bg-slate-50 p-3 transition hover:border-blue-200 hover:bg-slate-100"
+                                    className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-emerald-200 hover:bg-emerald-50/50"
                                 >
                                     <div className="flex gap-4">
                                         {image ? (
@@ -256,11 +268,11 @@ export default function ItemDetail() {
                                             <p className="mt-2 line-clamp-3 text-sm text-slate-600">{description}</p>
 
                                             <div className="mt-3 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-                                                <div>
-                                                    <span className="font-medium text-slate-500">Location:</span> {location}
+                                                <div className="inline-flex items-center gap-1.5">
+                                                    <Icon name="location" size={14} className="text-emerald-700" /><span className="font-medium text-slate-500">{location}</span>
                                                 </div>
-                                                <div>
-                                                    <span className="font-medium text-slate-500">Category:</span> {category}
+                                                <div className="inline-flex items-center gap-1.5">
+                                                    <Icon name="tag" size={14} className="text-emerald-700" /><span className="font-medium text-slate-500">{category}</span>
                                                 </div>
                                             </div>
 
@@ -283,9 +295,9 @@ export default function ItemDetail() {
                                                         openChatWithMatch(candidateItem)
                                                     }}
                                                     disabled={chatBusy}
-                                                    className="rounded-md bg-green-600 px-3 py-2 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-60"
+                                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
                                                 >
-                                                    Chat
+                                                    <Icon name="message" size={14} /> Chat
                                                 </button>
                                             </div>
                                         </div>
@@ -318,8 +330,8 @@ export default function ItemDetail() {
                                 <div
                                     key={message.id}
                                     className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${message.sender?.email === auth?.user?.email
-                                            ? 'ml-auto bg-blue-600 text-white'
-                                            : 'bg-slate-100 text-slate-700'
+                                        ? 'ml-auto bg-blue-600 text-white'
+                                        : 'bg-slate-100 text-slate-700'
                                         }`}
                                 >
                                     {message.content}

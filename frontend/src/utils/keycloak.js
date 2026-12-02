@@ -22,7 +22,7 @@ export const getKeycloakAuthUrl = (action = 'login') => {
 export const getKeycloakLogoutUrl = (idToken = null) => {
     const params = new URLSearchParams({
         client_id: CLIENT_ID,
-        post_logout_redirect_uri: `${window.location.origin}/login`,
+        post_logout_redirect_uri: `${window.location.origin}/login?signedOut=1`,
     })
 
     if (idToken && typeof idToken === 'string' && idToken.includes('.')) {
@@ -83,6 +83,11 @@ export const decodeJwtPayload = (token) => {
     }
 }
 
+export const startFreshKeycloakFlow = (action = 'login') => {
+    clearKeycloakCookies()
+    window.location.assign(getKeycloakAuthUrl(action))
+}
+
 export const extractUserFromToken = (token) => {
     const payload = decodeJwtPayload(token)
     const realmRoles = Array.isArray(payload?.realm_access?.roles) ? payload.realm_access.roles : []
@@ -125,4 +130,36 @@ export const exchangeCodeForToken = async (code) => {
     }
 
     return response.json()
+}
+
+export const refreshKeycloakToken = async (refreshToken) => {
+    const response = await fetch(`${KEYCLOAK_BASE_URL}/realms/${REALM}/protocol/openid-connect/token`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            client_id: CLIENT_ID,
+            refresh_token: refreshToken,
+        }),
+    })
+
+    const responseText = await response.text()
+    let tokenResponse
+    try {
+        tokenResponse = JSON.parse(responseText)
+    } catch (error) {
+        throw new Error('Keycloak returned an invalid token refresh response.')
+    }
+
+    if (!response.ok) {
+        throw new Error(tokenResponse?.error_description || 'Your sign-in session expired. Please sign in again.')
+    }
+
+    if (!tokenResponse?.access_token) {
+        throw new Error('Keycloak did not return an access token when refreshing your session.')
+    }
+
+    return tokenResponse
 }
